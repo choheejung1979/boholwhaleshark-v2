@@ -1,13 +1,19 @@
-/* Mobile sticky booking, WhatsApp and WeChat actions */
+/* Mobile sticky booking + contact chooser */
 .bw-mobile-actions{display:none}
 @media(max-width:950px){
- .bw-mobile-actions{position:fixed;z-index:9990;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:6px;border:1px solid rgba(255,255,255,.16);border-radius:15px;background:rgba(3,27,41,.95);box-shadow:0 12px 34px rgba(0,0,0,.28);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
- .bw-mobile-actions a{min-width:0;min-height:46px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;text-decoration:none;font-family:'Sora',sans-serif;font-size:10px;font-weight:800;letter-spacing:.025em;text-transform:uppercase}
+ .bw-mobile-actions{position:fixed;z-index:9990;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border:1px solid rgba(255,255,255,.16);border-radius:15px;background:rgba(3,27,41,.95);box-shadow:0 12px 34px rgba(0,0,0,.28);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+ .bw-mobile-actions>a,.bw-mobile-actions>button{min-width:0;min-height:46px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:10px;text-decoration:none;font-family:'Sora',sans-serif;font-size:10px;font-weight:800;letter-spacing:.025em;text-transform:uppercase}
+ .bw-mobile-actions>button{padding:0;border:1px solid rgba(123,234,242,.28);background:rgba(255,255,255,.09);color:#fff;cursor:pointer}
  .bw-mobile-actions .bw-mobile-book{background:#25b8c8;color:#fff;box-shadow:0 5px 16px rgba(24,190,207,.2)}
- .bw-mobile-actions .bw-mobile-message{background:rgba(255,255,255,.09);border:1px solid rgba(123,234,242,.28);color:#fff}
- .bw-mobile-actions .bw-mobile-wechat{background:#08a66a;color:#fff}
  .bw-mobile-actions svg{width:16px;height:16px;flex:0 0 16px}
- .bw-wechat-mark{display:inline-grid;place-items:center;width:17px;height:17px;border:1.5px solid currentColor;border-radius:50%;font:800 10px Arial,sans-serif}
+ .bw-message-choices{position:absolute;right:6px;bottom:calc(100% + 9px);width:min(210px,calc(100vw - 40px));padding:7px;display:grid;gap:6px;border:1px solid rgba(255,255,255,.16);border-radius:13px;background:rgba(3,27,41,.98);box-shadow:0 12px 34px rgba(0,0,0,.3);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+ .bw-message-choices[hidden]{display:none}
+ .bw-message-choices a{min-height:44px;display:flex;align-items:center;gap:9px;padding:0 12px;border-radius:9px;color:#fff;text-decoration:none;font:800 10px 'Sora',sans-serif;letter-spacing:.04em}
+ .bw-message-choices b{margin-left:auto;color:#9cecf1;font-size:14px}
+ .bw-choice-whatsapp{background:rgba(9,158,131,.24);border:1px solid rgba(9,158,131,.45)}
+ .bw-choice-wechat{background:rgba(8,166,106,.2);border:1px solid rgba(8,166,106,.5)}
+ .bw-choice-icon{display:inline-grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#08a66a;color:#fff;font:800 12px Arial,sans-serif}
+ .bw-choice-whatsapp .bw-choice-icon{background:#0b9e83}
  body{padding-bottom:76px}
 }
 @media(min-width:951px){.bw-mobile-actions{display:none!important}}
