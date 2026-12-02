@@ -20,7 +20,7 @@
       <a href="/index.html#more-bohol">Explore Bohol</a>
     </nav>
     <div class="header-actions">
-      <a class="book-now-link" href="/booking.html">Book Now</a>
+      <a class="book-now-link" href="https://boholwhaleshark.com/booking.html">Book Now</a>
       <button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false">
         <span></span><span></span>
       </button>
@@ -30,7 +30,7 @@
       <a href="/index.html#tour-types">Tour Types</a>
       <a href="/index.html#faq">FAQ</a>
       <a href="/index.html#more-bohol">Explore Bohol</a>
-      <a class="mobile-book" href="/booking.html">Book Now</a>
+      <a class="mobile-book" href="https://boholwhaleshark.com/booking.html">Book Now</a>
     </nav>
   `;
 
