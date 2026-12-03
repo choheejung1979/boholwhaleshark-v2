@@ -116,3 +116,22 @@ body.inner-page .site-header .book-now-link{background:#25b8c8!important;color:#
 
 /* Remove the temporary Grand Opening announcement from the homepage hero */
 .home-page .hero-meta{display:none!important}
+
+/* Desktop header booking link: keep it above page overlays and clickable */
+.site-header,
+.site-header .header-actions,
+.site-header .book-now-link{
+  pointer-events:auto!important;
+}
+.site-header{
+  z-index:2147483000!important;
+}
+.site-header .header-actions{
+  position:relative!important;
+  z-index:2!important;
+}
+.site-header .book-now-link{
+  position:relative!important;
+  z-index:3!important;
+  cursor:pointer!important;
+}
