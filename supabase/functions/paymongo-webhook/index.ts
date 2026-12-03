@@ -10,7 +10,7 @@ async function syncPaidReservation(row:any){
  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
  if(!res.ok)throw new Error("Google Sheets sync HTTP "+res.status);
  const body=await res.text();let parsed:any;try{parsed=JSON.parse(body)}catch{}
- if(parsed&&parsed.ok!==true)throw new Error("Google Sheets endpoint rejected sync: "+body.slice(0,200));
+ if(!parsed||parsed.ok!==true)throw new Error("Google Sheets endpoint returned an invalid success response: "+body.slice(0,200));
  if(/unauthorized|invalid booking payload|headers mismatch/i.test(body))throw new Error("Google Sheets endpoint rejected sync: "+body.slice(0,200));
 }
 Deno.serve(async req=>{if(req.method!=="POST")return new Response("Method not allowed",{status:405});try{
