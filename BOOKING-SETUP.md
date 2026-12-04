@@ -1,18 +1,24 @@
 # Booking system deployment
-1. Run `supabase/migrations/20261115_create_reservations.sql` in the Supabase SQL Editor.
-2. Deploy: `supabase functions deploy create-whale-booking-checkout`
-3. Set secret: `supabase secrets set PAYMONGO_SECRET_KEY=sk_live_your_secret` (or test key first). Never put this key in public files.
-4. PayMongo webhook/payment confirmation still needs to be configured before treating a booking as paid. Until then all rows stay pending.
-Prices are per person and recalculated server-side: Ticket 1250/1920; Transfer 2150/2820; Private 3830/4500; Combo 5330/6000 (Filipino/Foreigner).
+
+## Reservation storage and Google Sheets sync
+1. Run `supabase/migrations/20261115_create_reservations.sql` in the Supabase SQL Editor if it has not already been applied.
+2. Run `supabase/migrations/20261204_google_sheets_sync_status.sql` in the Supabase SQL Editor.
+3. Set these Supabase Edge Function secrets:
+   - `PAYMONGO_SECRET_KEY`
+   - `GOOGLE_SHEETS_WEBHOOK_URL` (the deployed Google Apps Script web-app URL ending in `/exec`)
+   - `BOHOLTRIP_WEBHOOK_SECRET` (must match the Apps Script Script Property with the same name)
+4. Deploy `create-whale-booking-checkout`.
+
+Every new reservation is inserted into `public.reservations` first, then sent to Google Sheets with payment status `pending`, and only then is the PayMongo checkout URL returned. A Google Sheets delivery failure does not delete the Supabase reservation or block payment checkout; it is recorded in `google_sheets_sync_status` and `google_sheets_sync_error`.
+
+The public booking form never receives the PayMongo secret, Google Sheets webhook URL, Google Sheets shared secret, or Supabase service-role key.
 
 ## PayMongo payment status webhook
-1. Deploy the webhook function: `supabase functions deploy paymongo-webhook --no-verify-jwt`
-2. Set its webhook signing secret: `supabase secrets set PAYMONGO_WEBHOOK_SECRET=your_paymongo_webhook_signing_secret`
-3. In the PayMongo dashboard, create a webhook pointing to:
-   `https://xpgudpilikuqzsdouxgb.supabase.co/functions/v1/paymongo-webhook`
-4. Subscribe to checkout-session payment success and failure events (PayMongo event names supported by the handler: `checkout_session.payment.paid` and `checkout_session.payment.failed`). Copy the signing secret into the Supabase secret above.
-5. Test with a PayMongo test key and test webhook before switching to live keys.
+1. Deploy the webhook function: `supabase functions deploy paymongo-webhook --no-verify-jwt`.
+2. Set `PAYMONGO_WEBHOOK_SECRET` to the PayMongo webhook signing secret.
+3. In PayMongo, subscribe to `checkout_session.payment.paid` and `checkout_session.payment.failed`.
+4. Deploy `get-whale-booking-status` if it has not already been deployed.
 
-The webhook verifies the PayMongo signature before updating a reservation. The public booking form never receives the PayMongo secret or Supabase service-role key.
+The payment webhook only updates payment status. It is deliberately separate from the Google Sheets reservation sync.
 
-6. Deploy the public status lookup: `supabase functions deploy get-whale-booking-status`. It only returns payment status for a high-entropy booking reference.
+Prices are per person and recalculated server-side: Ticket 1250/1920; Transfer 2150/2820; Private 3830/4500; Combo 5330/6000 (Filipino/Foreigner).
