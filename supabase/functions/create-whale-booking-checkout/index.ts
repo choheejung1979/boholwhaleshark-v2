@@ -14,16 +14,24 @@ const SHEET_TOUR_NAMES = {
   combo: "WHALESHARK+NAPALING"
 };
 
-const cors = {
-  "Access-Control-Allow-Origin": "https://boholwhaleshark.com",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS"
+const getCorsHeaders = (req: Request): Record<string, string> => {
+  const origin = req.headers.get("Origin") || "";
+  const allowed =
+    origin === "https://boholwhaleshark.com" ||
+    /^https:\/\/[a-z0-9-]+-boholwhaleshark\.mandmeru79\.workers\.dev$/.test(origin);
+
+  return {
+    ...(allowed ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Vary": "Origin",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS"
+  };
 };
 
-const out = (value: unknown, status = 200) =>
+const out = (req: Request, value: unknown, status = 200) =>
   new Response(JSON.stringify(value), {
     status,
-    headers: { ...cors, "Content-Type": "application/json" }
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" }
   });
 
 async function setSheetsSyncState(
@@ -149,8 +157,8 @@ async function syncReservationToGoogleSheets(
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return out({ error: "Method not allowed" }, 405);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: getCorsHeaders(req) });
+  if (req.method !== "POST") return out(req, { error: "Method not allowed" }, 405);
 
   try {
     const body = await req.json();
@@ -159,7 +167,7 @@ Deno.serve(async (req) => {
     const guests = Number(body.guests);
 
     if (!price || !["Filipino", "Foreigner"].includes(rateCategory)) {
-      return out({ error: "Invalid tour or rate category" }, 400);
+      return out(req, { error: "Invalid tour or rate category" }, 400);
     }
 
     if (
@@ -171,7 +179,7 @@ Deno.serve(async (req) => {
       !body.whatsapp?.trim() ||
       !body.email?.trim()
     ) {
-      return out({ error: "Please complete all required fields" }, 400);
+      return out(req, { error: "Please complete all required fields" }, 400);
     }
 
     const unitPrice = price[rateCategory as "Filipino" | "Foreigner"];
@@ -277,7 +285,7 @@ Deno.serve(async (req) => {
         .update({ payment_status: "failed", status: "Payment Failed" })
         .eq("id", row.id);
 
-      return out({ error: "PayMongo checkout failed", details: result }, 502);
+      return out(req, { error: "PayMongo checkout failed", details: result }, 502);
     }
 
     const { error: updateError } = await db
@@ -290,10 +298,10 @@ Deno.serve(async (req) => {
 
     if (updateError) throw updateError;
 
-    return out({ checkout_url: checkoutUrl, booking_code: bookingCode });
+    return out(req, { checkout_url: checkoutUrl, booking_code: bookingCode });
   } catch (error) {
     console.error("Booking checkout error:", error);
-    return out({
+    return out(req, {
       error: error instanceof Error ? error.message : "Server error"
     }, 500);
   }
