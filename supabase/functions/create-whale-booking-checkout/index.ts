@@ -172,6 +172,149 @@ function formatSheetDate(dateValue: string): string {
   return Number(match[2]) + "/" + Number(match[3]);
 }
 
+
+async function syncReservationToGoogleSheets(
+  db: ReturnType<typeof createClient>,
+  reservation: {
+    id: string;
+    bookingCode: string;
+    tourKey: string;
+    tourName: string;
+    rateCategory: string;
+    unitPrice: number;
+    guests: number;
+    totalAmount: number;
+    tourDate: string;
+    customerName: string;
+    hotel: string;
+    whatsapp: string;
+    email: string;
+    specialRequest: string;
+  }
+) {
+  try {
+    const spreadsheetId = Deno.env.get("GOOGLE_SPREADSHEET_ID") || "";
+    if (!spreadsheetId) {
+      throw new Error("Missing GOOGLE_SPREADSHEET_ID Supabase secret");
+    }
+
+    const accessToken = await getGoogleSheetsAccessToken();
+    const tourName =
+      SHEET_TOUR_NAMES[reservation.tourKey] || reservation.tourName;
+    const firstTourDate = formatSheetDate(reservation.tourDate);
+    const remarks = firstTourDate + " " + tourName;
+
+    // Match the user's existing A:L booking layout exactly.
+    // A DATE, B RESORT, C NAME, D PAX, E blank, F AGENCY,
+    // G REMARKS, H blank, I blank, J representative name,
+    // K blank, L blank. Columns M onward are untouched.
+    const row = [
+      firstTourDate,
+      reservation.hotel || "",
+      reservation.customerName,
+      reservation.guests,
+      "",
+      "BOHOL WHALESHARK",
+      remarks,
+      "",
+      "",
+      reservation.customerName,
+      "",
+      "",
+    ];
+
+    const range = encodeURIComponent("'RESERVATIONS'!A:L");
+    const appendUrl =
+      "https://sheets.googleapis.com/v4/spreadsheets/" +
+      encodeURIComponent(spreadsheetId) +
+      "/values/" + range +
+      ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS";
+
+    const response = await fetch(appendUrl, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + accessToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        majorDimension: "ROWS",
+        values: [row],
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        "Google Sheets API append failed (HTTP " +
+        response.status +
+        "): " +
+        JSON.stringify(result).slice(0, 700)
+      );
+    }
+
+    const updatedRows = Number(result?.updates?.updatedRows || 0);
+    if (updatedRows !== 1) {
+      throw new Error(
+        "Google Sheets API did not confirm exactly one appended row: " +
+        JSON.stringify(result?.updates || {}).slice(0, 300)
+      );
+    }
+
+    const { error: stateError } = await db
+      .from("reservations")
+      .update({
+        google_sheets_sync_status: "synced",
+        google_sheets_synced_at: new Date().toISOString(),
+        google_sheets_sync_error: null,
+      })
+      .eq("id", reservation.id);
+
+    if (stateError) {
+      console.error(
+        "Google Sheets succeeded, but sync status could not be saved:",
+        stateError.message
+      );
+    }
+
+    console.log(
+      "Google Sheets API reservation sync succeeded:",
+      reservation.bookingCode,
+      result?.updates?.updatedRange || ""
+    );
+
+    return true;
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : String(error);
+
+    console.error(
+      "Google Sheets API reservation sync failed:",
+      reservation.bookingCode,
+      message
+    );
+
+    const { error: stateError } = await db
+      .from("reservations")
+      .update({
+        google_sheets_sync_status: "failed",
+        google_sheets_sync_error: message.slice(0, 1000),
+      })
+      .eq("id", reservation.id);
+
+    if (stateError) {
+      console.error(
+        "Could not save Google Sheets sync error:",
+        stateError.message
+      );
+    }
+
+    // Keep the reservation and let the customer continue to payment even if Sheets is down.
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   const cors = getCorsHeaders(req);
   const origin = req.headers.get("Origin") || "";
