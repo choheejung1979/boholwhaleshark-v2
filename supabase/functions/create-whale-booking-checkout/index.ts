@@ -100,20 +100,43 @@ async function syncReservationToGoogleSheets(
       },
     };
 
-    // Apps Script handles the POST before returning its web-app response.
-    // Fetch follows its normal web-app redirect behavior automatically.
-    const response = await fetch(url, {
+    // Apps Script ContentService redirects the POST response to a one-time
+    // script.googleusercontent.com URL. Do not let fetch rewrite/follow the
+    // POST automatically: fetch the redirect target separately with GET.
+    const postResponse = await fetch(url, {
       method: "POST",
+      redirect: "manual",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(15000),
     });
 
+    let response = postResponse;
+
+    if (
+      postResponse.status >= 300 &&
+      postResponse.status < 400
+    ) {
+      const location = postResponse.headers.get("location");
+      if (!location) {
+        throw new Error(
+          `Apps Script POST returned HTTP ${postResponse.status} without a Location header`
+        );
+      }
+
+      const responseUrl = new URL(location, url).toString();
+      response = await fetch(responseUrl, {
+        method: "GET",
+        redirect: "follow",
+        signal: AbortSignal.timeout(15000),
+      });
+    }
+
     const responseText = await response.text();
 
     if (!response.ok) {
       throw new Error(
-        `Google Sheets HTTP ${response.status}: ${responseText.slice(0, 500)}`
+        `Google Sheets POST HTTP ${postResponse.status}; response HTTP ${response.status}: ${responseText.slice(0, 500)}`
       );
     }
 
@@ -123,7 +146,7 @@ async function syncReservationToGoogleSheets(
       )
     ) {
       throw new Error(
-        `Apps Script did not return a webhook response: ${responseText.slice(0, 300)}`
+        `Apps Script response fetch failed (POST HTTP ${postResponse.status}, final HTTP ${response.status}): ${responseText.slice(0, 300)}`
       );
     }
 
