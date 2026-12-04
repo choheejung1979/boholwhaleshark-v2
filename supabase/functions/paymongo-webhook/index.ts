@@ -1,5 +1,19 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+const P = {
+  ticket: { name: "Ticket Only", Filipino: 1250, Foreigner: 1920 },
+  transfer: { name: "Pick-up & Drop-off", Filipino: 2150, Foreigner: 2820 },
+  private: { name: "Private Tour", Filipino: 3830, Foreigner: 4500 },
+  combo: { name: "Whale Shark + Napaling", Filipino: 5330, Foreigner: 6000 },
+};
+
+const SHEET_TOUR_NAMES: Record<string, string> = {
+  ticket: "TICKET ONLY",
+  transfer: "PICK UP & DROP OFF",
+  private: "PRIVATE TOUR",
+  combo: "WHALESHARK+NAPALING",
+};
+
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes).map(value => value.toString(16).padStart(2, "0")).join("");
 
@@ -22,18 +36,177 @@ const safeEqual = (a: string, b: string) =>
   [...a].reduce((value, char, index) =>
     value | (char.charCodeAt(0) ^ b.charCodeAt(index)), 0) === 0;
 
-Deno.serve(async (req) => {
-  if (req.method !== "POST") {
-    return new Response("Method not allowed", { status: 405 });
+function formatSheetDate(dateValue: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
+  return match ? Number(match[2]) + "/" + Number(match[3]) : dateValue;
+}
+
+let cachedGoogleAccessToken: { token: string; expiresAt: number } | null = null;
+
+function base64UrlEncode(value: string | Uint8Array): string {
+  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
   }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function privateKeyToBytes(pem: string): Uint8Array {
+  const base64 = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "")
+    .replace(/\s/g, "");
+  const binary = atob(base64);
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+
+async function getGoogleSheetsAccessToken(): Promise<string> {
+  if (cachedGoogleAccessToken && cachedGoogleAccessToken.expiresAt > Date.now() + 60_000) {
+    return cachedGoogleAccessToken.token;
+  }
+
+  const raw = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON") || "";
+  if (!raw) throw new Error("Missing GOOGLE_SERVICE_ACCOUNT_JSON Supabase secret");
+
+  const serviceAccount = JSON.parse(raw);
+  if (!serviceAccount.client_email || !serviceAccount.private_key) {
+    throw new Error("Google service account JSON is missing client_email or private_key");
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const tokenUri = serviceAccount.token_uri || "https://oauth2.googleapis.com/token";
+  const unsignedJwt =
+    base64UrlEncode(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." +
+    base64UrlEncode(JSON.stringify({
+      iss: serviceAccount.client_email,
+      scope: "https://www.googleapis.com/auth/spreadsheets",
+      aud: tokenUri,
+      iat: now,
+      exp: now + 3600,
+    }));
+
+  const signingKey = await crypto.subtle.importKey(
+    "pkcs8",
+    privateKeyToBytes(serviceAccount.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+
+  const signature = new Uint8Array(await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    signingKey,
+    new TextEncoder().encode(unsignedJwt)
+  ));
+
+  const tokenResponse = await fetch(tokenUri, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: unsignedJwt + "." + base64UrlEncode(signature),
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  const tokenBody = await tokenResponse.json();
+  if (!tokenResponse.ok || !tokenBody.access_token) {
+    throw new Error("Google OAuth token request failed (HTTP " + tokenResponse.status + "): " +
+      JSON.stringify(tokenBody).slice(0, 500));
+  }
+
+  cachedGoogleAccessToken = {
+    token: tokenBody.access_token,
+    expiresAt: Date.now() + Number(tokenBody.expires_in || 3600) * 1000,
+  };
+  return tokenBody.access_token as string;
+}
+
+async function syncReservationToGoogleSheets(
+  db: ReturnType<typeof createClient>,
+  reservation: {
+    id: string;
+    bookingCode: string;
+    tourKey: string;
+    tourName: string;
+    guests: number;
+    tourDate: string;
+    customerName: string;
+    hotel: string;
+  }
+) {
+  try {
+    const spreadsheetId = Deno.env.get("GOOGLE_SPREADSHEET_ID") || "";
+    if (!spreadsheetId) throw new Error("Missing GOOGLE_SPREADSHEET_ID Supabase secret");
+
+    const accessToken = await getGoogleSheetsAccessToken();
+    const tourName = SHEET_TOUR_NAMES[reservation.tourKey] || reservation.tourName;
+    const firstTourDate = formatSheetDate(reservation.tourDate);
+    const row = [
+      firstTourDate,
+      reservation.hotel || "",
+      reservation.customerName,
+      reservation.guests,
+      "",
+      "BOHOL WHALESHARK",
+      firstTourDate + " " + tourName,
+      "",
+      "",
+      reservation.customerName,
+      "",
+      "",
+    ];
+
+    const range = encodeURIComponent("'RESERVATIONS'!A:L");
+    const appendUrl =
+      "https://sheets.googleapis.com/v4/spreadsheets/" +
+      encodeURIComponent(spreadsheetId) + "/values/" + range +
+      ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS";
+
+    const response = await fetch(appendUrl, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + accessToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ majorDimension: "ROWS", values: [row] }),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    const result = await response.json();
+    if (!response.ok || Number(result?.updates?.updatedRows || 0) !== 1) {
+      throw new Error("Google Sheets append failed (HTTP " + response.status + "): " +
+        JSON.stringify(result).slice(0, 700));
+    }
+
+    const { error } = await db.from("reservations").update({
+      google_sheets_sync_status: "synced",
+      google_sheets_synced_at: new Date().toISOString(),
+      google_sheets_sync_error: null,
+    }).eq("id", reservation.id);
+    if (error) console.error("Could not save Sheets sync success:", error.message);
+
+    console.log("Google Sheets sync succeeded:", reservation.bookingCode,
+      result?.updates?.updatedRange || "");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Google Sheets sync failed:", reservation.bookingCode, message);
+    const { error: updateError } = await db.from("reservations").update({
+      google_sheets_sync_status: "failed",
+      google_sheets_sync_error: message.slice(0, 1000),
+    }).eq("id", reservation.id);
+    if (updateError) console.error("Could not save Sheets sync failure:", updateError.message);
+    // Payment stays paid. Sheets can be reconciled separately without changing payment status.
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
   try {
     const raw = await req.text();
-    const signature =
-      req.headers.get("Paymongo-Signature") ||
-      req.headers.get("paymongo-signature") ||
-      "";
-
+    const signature = req.headers.get("Paymongo-Signature") || "";
     const parts = Object.fromEntries(signature.split(",").map(part => {
       const index = part.indexOf("=");
       return index < 0
@@ -43,6 +216,7 @@ Deno.serve(async (req) => {
 
     const event = JSON.parse(raw);
     const eventAttributes = event?.data?.attributes || {};
+    const type = eventAttributes.type || event?.type || "";
     const livemode = eventAttributes.livemode === true;
     const provided = livemode ? parts.li || "" : parts.te || "";
     const timestamp = parts.t || "";
@@ -57,72 +231,165 @@ Deno.serve(async (req) => {
       return new Response("Invalid webhook signature", { status: 401 });
     }
 
-    const type = eventAttributes.type || event?.type || "";
     const resource = eventAttributes.data || event?.data || {};
     const attributes = resource?.attributes || {};
 
-    let paymentStatus = "";
-    let matchColumn = "";
-    let matchId = "";
+    // Hosted Checkout sends this event only after a successful payment.
+    if (type === "checkout_session.payment.paid") {
+      const sessionId = String(resource.id || "");
+      const metadata = attributes.metadata || {};
+      const bookingCode = String(metadata.booking_code || attributes.reference_number || "");
+      const paymentIntentId = String(attributes.payment_intent?.id || "");
+      const payments = Array.isArray(attributes.payments) ? attributes.payments : [];
+      const paidPayment = payments.find((item: any) =>
+        item?.status === "paid" || item?.attributes?.status === "paid"
+      );
 
-    if (
-      type === "checkout_session.payment.paid" ||
-      type === "checkout_session.paid"
-    ) {
-      paymentStatus = "paid";
-      matchColumn = "checkout_session_id";
-      matchId = resource.id || attributes.checkout_session_id || "";
-    } else if (
-      type === "checkout_session.payment.failed" ||
-      type === "checkout_session.failed"
-    ) {
-      paymentStatus = "failed";
-      matchColumn = "checkout_session_id";
-      matchId = resource.id || attributes.checkout_session_id || "";
-    } else if (type === "payment.paid") {
-      paymentStatus = "paid";
-      matchColumn = "payment_intent_id";
-      matchId = attributes.payment_intent_id || resource.id || "";
-    } else if (type === "payment.failed") {
-      paymentStatus = "failed";
-      matchColumn = "payment_intent_id";
-      matchId = attributes.payment_intent_id || resource.id || "";
-    } else {
-      console.log("Ignoring unsupported PayMongo event:", type);
-      return new Response("Event ignored", { status: 200 });
+      if (!sessionId || !/^BWS-[A-Z0-9-]{8,40}$/.test(bookingCode)) {
+        console.error("Paid checkout event missing session or valid booking code", sessionId, bookingCode);
+        return new Response("Checkout reference missing", { status: 400 });
+      }
+
+      const tourKey = String(metadata.tour_key || "");
+      const rateCategory = String(metadata.rate_category || "");
+      const pricing = P[tourKey as keyof typeof P];
+      const guests = Number(metadata.guests);
+      const unitPrice = Number(metadata.unit_price);
+      const tourDate = String(metadata.tour_date || "");
+      const customerName = String(metadata.customer_name || "").trim();
+      const hotel = String(metadata.hotel || "").trim();
+      const whatsapp = String(metadata.whatsapp || "").trim();
+      const email = String(metadata.email || "").trim();
+      const specialRequest = String(metadata.special_request || "").trim();
+
+      if (
+        !pricing ||
+        !["Filipino", "Foreigner"].includes(rateCategory) ||
+        !Number.isInteger(guests) || guests < 1 || guests > 30 ||
+        !Number.isInteger(unitPrice) ||
+        unitPrice !== pricing[rateCategory as "Filipino" | "Foreigner"] ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(tourDate) ||
+        !customerName || !whatsapp || !email
+      ) {
+        console.error("Paid checkout metadata failed validation:", bookingCode);
+        return new Response("Invalid booking metadata", { status: 400 });
+      }
+
+      // Verify the signed Checkout Session line items match our server-side price.
+      const expectedAmount = unitPrice * guests * 100;
+      if (Array.isArray(attributes.line_items) && attributes.line_items.length > 0) {
+        const lineItemsAmount = attributes.line_items.reduce((sum: number, item: any) =>
+          sum + Number(item.amount || 0) * Number(item.quantity || 1), 0);
+        if (lineItemsAmount !== expectedAmount) {
+          console.error("Checkout amount mismatch:", bookingCode, lineItemsAmount, expectedAmount);
+          return new Response("Checkout amount mismatch", { status: 400 });
+        }
+      }
+
+      // A signed paid event may be retried. Unique checkout_session_id and booking_code
+      // ensure one reservation row per successful Checkout Session.
+      const db = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+      );
+
+      const { data: existing, error: lookupError } = await db
+        .from("reservations")
+        .select("id, booking_code, payment_status")
+        .or("checkout_session_id.eq." + sessionId + ",booking_code.eq." + bookingCode)
+        .maybeSingle();
+
+      if (lookupError) throw lookupError;
+
+      if (existing) {
+        // Backward compatibility: older sessions already created a pending row before redirect.
+        const { error: updateError } = await db.from("reservations").update({
+          payment_status: "paid",
+          status: "Confirmed",
+          checkout_session_id: sessionId,
+          ...(paymentIntentId ? { payment_intent_id: paymentIntentId } : {}),
+          updated_at: new Date().toISOString(),
+        }).eq("id", existing.id);
+        if (updateError) throw updateError;
+
+        console.log("Existing reservation marked paid:", existing.booking_code);
+        return new Response("ok", { status: 200 });
+      }
+
+      const totalAmount = unitPrice * guests;
+      const { data: reservation, error: insertError } = await db
+        .from("reservations")
+        .insert({
+          booking_code: bookingCode,
+          tour_key: tourKey,
+          tour_name: pricing.name,
+          rate_category: rateCategory,
+          unit_price: unitPrice,
+          guests,
+          total_amount: totalAmount,
+          tour_date: tourDate,
+          customer_name: customerName,
+          hotel,
+          whatsapp,
+          email,
+          contact: whatsapp,
+          special_request: specialRequest,
+          payment_status: "paid",
+          payment_provider: "PayMongo",
+          checkout_session_id: sessionId,
+          payment_intent_id: paymentIntentId || null,
+          status: "Confirmed",
+          google_sheets_sync_status: "pending",
+        })
+        .select("id, booking_code")
+        .single();
+
+      if (insertError) {
+        // Another delivery may have inserted the same paid session milliseconds earlier.
+        if (insertError.code === "23505") {
+          console.log("Duplicate paid webhook acknowledged:", bookingCode, sessionId);
+          return new Response("ok", { status: 200 });
+        }
+        throw insertError;
+      }
+
+      await syncReservationToGoogleSheets(db, {
+        id: reservation.id,
+        bookingCode,
+        tourKey,
+        tourName: pricing.name,
+        guests,
+        tourDate,
+        customerName,
+        hotel,
+      });
+
+      console.log("Paid reservation created:", reservation.id, bookingCode);
+      return new Response("ok", { status: 200 });
     }
 
-    if (!matchId) {
-      console.error("PayMongo event has no matching payment identifier:", type);
-      return new Response("Payment identifier missing", { status: 400 });
-    }
+    // Keep support for legacy Payment Intent events; these only update rows
+    // created by the older Payment Intent flow and never create a new reservation.
+    if (type === "payment.paid" || type === "payment.failed") {
+      const paymentStatus = type === "payment.paid" ? "paid" : "failed";
+      const matchId = attributes.payment_intent_id || resource.id || "";
+      if (!matchId) return new Response("Payment identifier missing", { status: 400 });
 
-    const db = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
-
-    const { data, error } = await db
-      .from("reservations")
-      .update({
+      const db = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+      );
+      const { error } = await db.from("reservations").update({
         payment_status: paymentStatus,
         status: paymentStatus === "paid" ? "Confirmed" : "Payment Failed",
-        updated_at: new Date().toISOString()
-      })
-      .eq(matchColumn, matchId)
-      .select("id, booking_code")
-      .maybeSingle();
-
-    if (error) throw error;
-
-    if (!data) {
-      // Synthetic test events use IDs that are not present in our reservations table.
-      console.warn("No reservation matched PayMongo event:", type, matchColumn, matchId);
-      return new Response("No matching reservation; event acknowledged", { status: 200 });
+        updated_at: new Date().toISOString(),
+      }).eq("payment_intent_id", matchId);
+      if (error) throw error;
+      return new Response("ok", { status: 200 });
     }
 
-    console.log("Reservation payment status updated:", data.id, data.booking_code, paymentStatus);
-    return new Response("ok", { status: 200 });
+    console.log("Ignoring unsupported PayMongo event:", type);
+    return new Response("Event ignored", { status: 200 });
   } catch (error) {
     console.error("PayMongo webhook processing error:", error);
     return new Response("Webhook processing error", { status: 500 });
