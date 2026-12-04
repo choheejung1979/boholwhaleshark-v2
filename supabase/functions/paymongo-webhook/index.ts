@@ -240,11 +240,6 @@ Deno.serve(async (req) => {
       const metadata = attributes.metadata || {};
       const bookingCode = String(metadata.booking_code || attributes.reference_number || "");
       const paymentIntentId = String(attributes.payment_intent?.id || "");
-      const payments = Array.isArray(attributes.payments) ? attributes.payments : [];
-      const paidPayment = payments.find((item: any) =>
-        item?.status === "paid" || item?.attributes?.status === "paid"
-      );
-
       if (!sessionId || !/^BWS-[A-Z0-9-]{8,40}$/.test(bookingCode)) {
         console.error("Paid checkout event missing session or valid booking code", sessionId, bookingCode);
         return new Response("Checkout reference missing", { status: 400 });
