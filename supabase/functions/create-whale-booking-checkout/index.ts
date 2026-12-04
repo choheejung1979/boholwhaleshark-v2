@@ -43,6 +43,132 @@ const out = (
     },
   });
 
+let cachedGoogleAccessToken: { token: string; expiresAt: number } | null = null;
+
+function base64UrlEncode(value: string | Uint8Array): string {
+  const bytes = typeof value === "string"
+    ? new TextEncoder().encode(value)
+    : value;
+
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+
+  return btoa(binary)
+    .replace(/\\+/g, "-")
+    .replace(/\\//g, "_")
+    .replace(/=+$/g, "");
+}
+
+function privateKeyToBytes(pem: string): Uint8Array {
+  const base64 = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
+    .replace(/-----END PRIVATE KEY-----/g, "")
+    .replace(/\\s/g, "");
+
+  const binary = atob(base64);
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+
+async function getGoogleSheetsAccessToken(): Promise<string> {
+  if (
+    cachedGoogleAccessToken &&
+    cachedGoogleAccessToken.expiresAt > Date.now() + 60_000
+  ) {
+    return cachedGoogleAccessToken.token;
+  }
+
+  const rawServiceAccount = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_JSON") || "";
+  if (!rawServiceAccount) {
+    throw new Error("Missing GOOGLE_SERVICE_ACCOUNT_JSON Supabase secret");
+  }
+
+  let serviceAccount: {
+    client_email?: string;
+    private_key?: string;
+    token_uri?: string;
+  };
+
+  try {
+    serviceAccount = JSON.parse(rawServiceAccount);
+  } catch {
+    throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON");
+  }
+
+  if (!serviceAccount.client_email || !serviceAccount.private_key) {
+    throw new Error("Google service account JSON is missing client_email or private_key");
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const tokenUri = serviceAccount.token_uri || "https://oauth2.googleapis.com/token";
+  const jwtHeader = { alg: "RS256", typ: "JWT" };
+  const jwtClaims = {
+    iss: serviceAccount.client_email,
+    scope: "https://www.googleapis.com/auth/spreadsheets",
+    aud: tokenUri,
+    iat: now,
+    exp: now + 3600,
+  };
+
+  const unsignedJwt =
+    base64UrlEncode(JSON.stringify(jwtHeader)) +
+    "." +
+    base64UrlEncode(JSON.stringify(jwtClaims));
+
+  const signingKey = await crypto.subtle.importKey(
+    "pkcs8",
+    privateKeyToBytes(serviceAccount.private_key.replace(/\\\\n/g, "\\n")),
+    {
+      name: "RSASSA-PKCS1-v1_5",
+      hash: "SHA-256",
+    },
+    false,
+    ["sign"]
+  );
+
+  const signature = new Uint8Array(
+    await crypto.subtle.sign(
+      "RSASSA-PKCS1-v1_5",
+      signingKey,
+      new TextEncoder().encode(unsignedJwt)
+    )
+  );
+
+  const assertion = unsignedJwt + "." + base64UrlEncode(signature);
+  const tokenResponse = await fetch(tokenUri, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  const tokenBody = await tokenResponse.json();
+
+  if (!tokenResponse.ok || !tokenBody.access_token) {
+    throw new Error(
+      `Google OAuth token request failed (HTTP ${tokenResponse.status}): ${JSON.stringify(tokenBody).slice(0, 500)}`
+    );
+  }
+
+  cachedGoogleAccessToken = {
+    token: tokenBody.access_token,
+    expiresAt: Date.now() + Number(tokenBody.expires_in || 3600) * 1000,
+  };
+
+  return tokenBody.access_token as string;
+}
+
+function formatSheetDate(dateValue: string): string {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(dateValue);
+  if (!match) return dateValue;
+
+  return `${Number(match[2])}/${Number(match[3])}`;
+}
+
 async function syncReservationToGoogleSheets(
   db: ReturnType<typeof createClient>,
   reservation: {
@@ -62,110 +188,67 @@ async function syncReservationToGoogleSheets(
     specialRequest: string;
   }
 ) {
-  const url = Deno.env.get("GOOGLE_SHEETS_WEBHOOK_URL") || "";
-  const secret = Deno.env.get("BOHOLTRIP_WEBHOOK_SECRET") || "";
-
   try {
-    if (!url || !secret) {
-      throw new Error(
-        "Missing GOOGLE_SHEETS_WEBHOOK_URL or BOHOLTRIP_WEBHOOK_SECRET Supabase secret"
-      );
+    const spreadsheetId = Deno.env.get("GOOGLE_SPREADSHEET_ID") || "";
+    if (!spreadsheetId) {
+      throw new Error("Missing GOOGLE_SPREADSHEET_ID Supabase secret");
     }
 
-    const sheetTourName =
+    const accessToken = await getGoogleSheetsAccessToken();
+    const tourName =
       SHEET_TOUR_NAMES[reservation.tourKey] || reservation.tourName;
+    const firstTourDate = formatSheetDate(reservation.tourDate);
+    const remarks = `${firstTourDate} ${tourName}`;
 
-    const payload = {
-      secret,
-      website: "BOHOLWHALESHARK",
-      booking: {
-        id: reservation.id,
-        booking_number: reservation.bookingCode,
-        booking_code: reservation.bookingCode,
-        website: "BOHOLWHALESHARK",
-        customer_name: reservation.customerName,
-        representative_name: reservation.customerName,
-        guests: reservation.guests,
-        hotel: reservation.hotel,
-        tour_date: reservation.tourDate,
-        tour_name: sheetTourName,
-        tours: [{ name: sheetTourName, date: reservation.tourDate }],
-        rate_category: reservation.rateCategory,
-        unit_price: reservation.unitPrice,
-        total_amount: reservation.totalAmount,
-        whatsapp: reservation.whatsapp,
-        email: reservation.email,
-        special_request: reservation.specialRequest,
-        payment_status: "pending",
-      },
-    };
+    // Match the user's existing A:L booking layout exactly.
+    // A DATE, B RESORT, C NAME, D PAX, E blank, F AGENCY,
+    // G REMARKS, H blank, I blank, J representative name,
+    // K blank, L blank. Columns M onward are untouched.
+    const row = [
+      firstTourDate,
+      reservation.hotel || "",
+      reservation.customerName,
+      reservation.guests,
+      "",
+      "BOHOL WHALESHARK",
+      remarks,
+      "",
+      "",
+      reservation.customerName,
+      "",
+      "",
+    ];
 
-    // Apps Script ContentService redirects the POST response to a one-time
-    // script.googleusercontent.com URL. Do not let fetch rewrite/follow the
-    // POST automatically: fetch the redirect target separately with GET.
-    const postResponse = await fetch(url, {
+    const range = encodeURIComponent("'RESERVATIONS'!A:L");
+    const appendUrl =
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
+
+    const response = await fetch(appendUrl, {
       method: "POST",
-      redirect: "manual",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        majorDimension: "ROWS",
+        values: [row],
+      }),
       signal: AbortSignal.timeout(15000),
     });
 
-    let response = postResponse;
-
-    if (
-      postResponse.status >= 300 &&
-      postResponse.status < 400
-    ) {
-      const location = postResponse.headers.get("location");
-      if (!location) {
-        throw new Error(
-          `Apps Script POST returned HTTP ${postResponse.status} without a Location header`
-        );
-      }
-
-      const responseUrl = new URL(location, url).toString();
-      response = await fetch(responseUrl, {
-        method: "GET",
-        redirect: "follow",
-        signal: AbortSignal.timeout(15000),
-      });
-    }
-
-    const responseText = await response.text();
+    const result = await response.json();
 
     if (!response.ok) {
       throw new Error(
-        `Google Sheets POST HTTP ${postResponse.status}; response HTTP ${response.status}: ${responseText.slice(0, 500)}`
+        `Google Sheets API append failed (HTTP ${response.status}): ${JSON.stringify(result).slice(0, 700)}`
       );
     }
 
-    if (
-      /Sorry, unable to open the file|accounts\.google\.com|ServiceLogin/i.test(
-        responseText
-      )
-    ) {
+    const updatedRows = Number(result?.updates?.updatedRows || 0);
+    if (updatedRows !== 1) {
       throw new Error(
-        `Apps Script response fetch failed (POST HTTP ${postResponse.status}, final HTTP ${response.status}): ${responseText.slice(0, 300)}`
+        `Google Sheets API did not confirm exactly one appended row: ${JSON.stringify(result?.updates || {}).slice(0, 300)}`
       );
-    }
-
-    if (responseText.trim().startsWith("{")) {
-      let result: Record<string, unknown> | null = null;
-      try {
-        result = JSON.parse(responseText);
-      } catch {
-        result = null;
-      }
-
-      if (
-        result &&
-        (result.ok === false || result.success === false || result.error)
-      ) {
-        throw new Error(
-          String(result.error || result.message || "Apps Script reported a sync failure")
-        );
-      }
     }
 
     const { error: stateError } = await db
@@ -185,11 +268,9 @@ async function syncReservationToGoogleSheets(
     }
 
     console.log(
-      "Google Sheets reservation sync succeeded:",
+      "Google Sheets API reservation sync succeeded:",
       reservation.bookingCode,
-      "HTTP",
-      response.status,
-      responseText.slice(0, 300)
+      result?.updates?.updatedRange || ""
     );
 
     return true;
@@ -198,7 +279,7 @@ async function syncReservationToGoogleSheets(
       error instanceof Error ? error.message : String(error);
 
     console.error(
-      "Google Sheets reservation sync failed:",
+      "Google Sheets API reservation sync failed:",
       reservation.bookingCode,
       message
     );
