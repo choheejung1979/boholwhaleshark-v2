@@ -83,9 +83,21 @@ Deno.serve(async (req) => {
       hotel.length > 500 ||
       specialRequest.length > 500
     ) {
-      return out(req, {
-        error: "Please check the required fields. Name, hotel, WhatsApp, email or special request may be too long.",
-      }, 400);
+      const failed = {
+        guests: !Number.isInteger(guests) || guests < 1 || guests > 30,
+        tour_date: !validDate(tourDate),
+        customer_name: !customerName || customerName.length > 200,
+        contact_value: !contact || contact.length > 254,
+        contact_method: !["KakaoTalk","WhatsApp","WeChat","Viber","Email","Phone Call"].includes(contactMethod),
+        email: !!email && (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)),
+        hotel: hotel.length > 500,
+        special_request: specialRequest.length > 500,
+      };
+      console.error("Checkout validation failed", failed, {
+        tour_key: tourKey, rate_category: rateCategory,
+        contact_method: contactMethod,
+      });
+      return out(req, { error: "Validation failed", failed }, 400);
     }
 
     const unitPrice = pricing[rateCategory as "Filipino" | "Foreigner"];
