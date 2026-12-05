@@ -134,6 +134,8 @@ async function syncReservationToGoogleSheets(
     tourDate: string;
     customerName: string;
     hotel: string;
+    contactMethod: string;
+    contactId: string;
   }
 ) {
   try {
@@ -156,9 +158,11 @@ async function syncReservationToGoogleSheets(
       reservation.customerName,
       "",
       "",
+      reservation.contactMethod,
+      reservation.contactId,
     ];
 
-    const range = encodeURIComponent("'RESERVATIONS'!A:L");
+    const range = encodeURIComponent("'RESERVATIONS'!A:N");
     const appendUrl =
       "https://sheets.googleapis.com/v4/spreadsheets/" +
       encodeURIComponent(spreadsheetId) + "/values/" + range +
@@ -359,6 +363,8 @@ Deno.serve(async (req) => {
         tourDate,
         customerName,
         hotel,
+        contactMethod,
+        contactId: contact,
       });
 
       console.log("Paid reservation created:", reservation.id, bookingCode);
