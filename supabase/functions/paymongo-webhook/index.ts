@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
         !Number.isInteger(unitPrice) ||
         unitPrice !== pricing[rateCategory as "Filipino" | "Foreigner"] ||
         !/^\d{4}-\d{2}-\d{2}$/.test(tourDate) ||
-        !customerName || !whatsapp || !contact || !["KakaoTalk","WhatsApp","LINE","WeChat","Telegram","Viber","Email","Phone Call"].includes(contactMethod)
+        !customerName || !contact || contact.length > 254 || !["KakaoTalk","WhatsApp","WeChat","Viber","Email","Phone Call"].includes(contactMethod)
       ) {
         console.error("Paid checkout metadata failed validation:", bookingCode);
         return new Response("Invalid booking metadata", { status: 400 });
@@ -331,7 +331,7 @@ Deno.serve(async (req) => {
           tour_date: tourDate,
           customer_name: customerName,
           hotel,
-          whatsapp,
+          whatsapp: contactMethod === "WhatsApp" ? contact : null,
           email: email || null,
           contact: contactMethod + ": " + contact,
           special_request: specialRequest,
