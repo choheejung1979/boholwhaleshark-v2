@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
       whatsapp.length > 254 ||
       !contact || contact.length > 254 ||
       !["KakaoTalk","WhatsApp","WeChat","Viber","Email","Phone Call"].includes(contactMethod) ||
-      (email && (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) ||
+      (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) ||
       !hotel || hotel.length > 500 ||
       specialRequest.length > 500
     ) {
@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
         legacy_whatsapp_field_length: whatsapp.length > 254,
         contact_value: !contact || contact.length > 254,
         contact_method: !["KakaoTalk","WhatsApp","WeChat","Viber","Email","Phone Call"].includes(contactMethod),
-        email: !!email && (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)),
+        email: !!email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)),
         hotel: !hotel || hotel.length > 500,
         special_request: specialRequest.length > 500,
       };
