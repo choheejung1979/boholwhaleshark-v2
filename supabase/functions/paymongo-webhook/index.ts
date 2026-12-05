@@ -254,6 +254,8 @@ Deno.serve(async (req) => {
       const customerName = String(metadata.customer_name || "").trim();
       const hotel = String(metadata.hotel || "").trim();
       const whatsapp = String(metadata.whatsapp || "").trim();
+      const contact = String(metadata.contact || "").trim();
+      const contactMethod = String(metadata.contact_method || "").trim();
       const email = String(metadata.email || "").trim();
       const specialRequest = String(metadata.special_request || "").trim();
 
@@ -264,7 +266,7 @@ Deno.serve(async (req) => {
         !Number.isInteger(unitPrice) ||
         unitPrice !== pricing[rateCategory as "Filipino" | "Foreigner"] ||
         !/^\d{4}-\d{2}-\d{2}$/.test(tourDate) ||
-        !customerName || !whatsapp || !email
+        !customerName || !whatsapp || !contact || !["KakaoTalk","WhatsApp","LINE","WeChat","Telegram","Viber","Email","Phone Call"].includes(contactMethod)
       ) {
         console.error("Paid checkout metadata failed validation:", bookingCode);
         return new Response("Invalid booking metadata", { status: 400 });
@@ -326,8 +328,9 @@ Deno.serve(async (req) => {
           customer_name: customerName,
           hotel,
           whatsapp,
-          email,
-          contact: whatsapp,
+          email: email || null,
+          contact,
+          contact_method: contactMethod,
           special_request: specialRequest,
           payment_status: "paid",
           payment_provider: "PayMongo",
