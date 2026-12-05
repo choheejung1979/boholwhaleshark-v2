@@ -76,21 +76,23 @@ Deno.serve(async (req) => {
       !Number.isInteger(guests) || guests < 1 || guests > 30 ||
       !validDate(tourDate) ||
       !customerName || customerName.length > 200 ||
-      !whatsapp || whatsapp.length > 80 ||
+      whatsapp.length > 254 ||
       !contact || contact.length > 254 ||
-      !["KakaoTalk","WhatsApp","LINE","WeChat","Telegram","Viber","Email","Phone Call"].includes(contactMethod) ||
-      (email && email.length > 254) ||
-      hotel.length > 500 ||
+      !["KakaoTalk","WhatsApp","WeChat","Viber","Email","Phone Call"].includes(contactMethod) ||
+      (email && (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) ||
+      !hotel || hotel.length > 500 ||
       specialRequest.length > 500
     ) {
       const failed = {
+        tour_or_rate: !pricing || !["Filipino", "Foreigner"].includes(rateCategory),
         guests: !Number.isInteger(guests) || guests < 1 || guests > 30,
         tour_date: !validDate(tourDate),
         customer_name: !customerName || customerName.length > 200,
+        legacy_whatsapp_field_length: whatsapp.length > 254,
         contact_value: !contact || contact.length > 254,
         contact_method: !["KakaoTalk","WhatsApp","WeChat","Viber","Email","Phone Call"].includes(contactMethod),
         email: !!email && (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)),
-        hotel: hotel.length > 500,
+        hotel: !hotel || hotel.length > 500,
         special_request: specialRequest.length > 500,
       };
       console.error("Checkout validation failed", failed, {
