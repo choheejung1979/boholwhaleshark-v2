@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="/language.css?v=20261116-mobile-header">
 <link rel="stylesheet" href="/mobile-polish.css?v=20261116-1">
 <link rel="stylesheet" href="/content-protect.css?v=20261116-1">
-</head><body><main class="wrap"><section class="card"><h1>Thank You!</h1><p>Your checkout has returned to our website. We are checking your payment status. The booking is not confirmed until payment is marked as paid.</p><div class="code" id="code">Loading booking reference…</div><p id="status">Please contact our team if you need help.</p><a class="btn" href="https://api.whatsapp.com/send?phone=639178754864">CONTACT OUR TEAM</a></section></main><script type="module">
+</head><body><main class="wrap"><section class="card"><h1>Thank You!</h1><p>Your checkout has returned to our website. We are checking your payment status. The booking is not confirmed until payment is marked as paid.</p><div class="code" id="code">Loading booking reference…</div><p id="status">Please contact our team if you need help.</p><a class="btn" href="https://api.whatsapp.com/send?phone=639178754864">CONTACT OUR TEAM</a></section></main><script src="/whaleshark-config.js"></script><script type="module">
 const code = new URLSearchParams(location.search).get('booking');
 const statusEl = document.getElementById('status');
 document.getElementById('code').textContent = code || 'Reference unavailable';
@@ -10,11 +10,16 @@ document.getElementById('code').textContent = code || 'Reference unavailable';
 if (code) {
   statusEl.textContent = 'Verifying your payment with PayMongo…';
   const endpoint = 'https://xpgudpilikuqzsdouxgb.supabase.co/functions/v1/get-whale-booking-status?booking=' + encodeURIComponent(code);
+  const publicConfig = window.BW_SUPABASE_CONFIG || {};
+  const publicKey = publicConfig.anonKey || '';
   let confirmed = false;
 
   for (let attempt = 0; attempt < 15; attempt++) {
     try {
-      const response = await fetch(endpoint, { cache: 'no-store' });
+      const response = await fetch(endpoint, {
+        cache: 'no-store',
+        headers: publicKey ? { apikey: publicKey } : {}
+      });
       const data = await response.json();
 
       if (response.ok && data.payment_status === 'paid') {
