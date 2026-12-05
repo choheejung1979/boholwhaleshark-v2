@@ -64,6 +64,8 @@ Deno.serve(async (req) => {
     const hotel = String(b.hotel || "").trim();
     const whatsapp = String(b.whatsapp || "").trim();
     const email = String(b.email || "").trim();
+    const contact = String(b.contact || "").trim();
+    const contactMethod = String(b.contact_method || "").trim();
     const specialRequest = String(b.special_request || "").trim();
 
     if (!pricing || !["Filipino", "Foreigner"].includes(rateCategory)) {
@@ -75,7 +77,9 @@ Deno.serve(async (req) => {
       !validDate(tourDate) ||
       !customerName || customerName.length > 200 ||
       !whatsapp || whatsapp.length > 80 ||
-      !email || email.length > 254 ||
+      !contact || contact.length > 254 ||
+      !["KakaoTalk","WhatsApp","LINE","WeChat","Telegram","Viber","Email","Phone Call"].includes(contactMethod) ||
+      (email && email.length > 254) ||
       hotel.length > 500 ||
       specialRequest.length > 500
     ) {
@@ -102,6 +106,8 @@ Deno.serve(async (req) => {
       customer_name: customerName,
       hotel,
       whatsapp,
+      contact,
+      contact_method: contactMethod,
       email,
       special_request: specialRequest,
     };
