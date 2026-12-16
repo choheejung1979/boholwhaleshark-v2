@@ -146,41 +146,74 @@ async function syncReservationToGoogleSheets(
     const tourName = SHEET_TOUR_NAMES[reservation.tourKey] || reservation.tourName;
     const firstTourDate = formatSheetDate(reservation.tourDate);
     const row = [
-      firstTourDate,
-      reservation.hotel || "",
-      reservation.customerName,
-      reservation.guests,
-      "",
-      "BOHOL WHALESHARK",
-      firstTourDate + " " + tourName,
-      "",
-      "",
-      reservation.customerName,
-      "",
-      "",
-      reservation.contactMethod,
-      reservation.contactId,
+      firstTourDate,                         // A - DATE
+      reservation.hotel || "",              // B - RESORT
+      reservation.customerName,              // C - NAME
+      reservation.guests,                    // D - PAX
+      "",                                    // E - CHD
+      "BOHOL WHALESHARK",                    // F - AGENCY
+      firstTourDate + " " + tourName,        // G - REMARKS
+      "",                                    // H - deposit
+      "",                                    // I - deposit date
+      reservation.customerName,              // J - depositor / representative
+      "",                                    // K - received by
+      "",                                    // L - P
+      reservation.contactMethod,             // M - CONTACT METHOD
+      reservation.contactId,                 // N - CONTACT ID
     ];
 
-    const range = encodeURIComponent("'RESERVATIONS'!A:N");
-    const appendUrl =
+    const baseUrl =
       "https://sheets.googleapis.com/v4/spreadsheets/" +
-      encodeURIComponent(spreadsheetId) + "/values/" + range +
-      ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS";
+      encodeURIComponent(spreadsheetId) + "/values/";
+    const headers = {
+      Authorization: "Bearer " + accessToken,
+      "Content-Type": "application/json",
+    };
+    const timeout = 15000;
 
-    const response = await fetch(appendUrl, {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + accessToken,
-        "Content-Type": "application/json",
+    // Read actual cell values instead of using Sheets append().
+    // append() can treat a formatted/expanded range as a much larger table.
+    const readRange = encodeURIComponent("'RESERVATIONS'!A1:N");
+    const readResponse = await fetch(
+      baseUrl + readRange + "?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE",
+      { method: "GET", headers, signal: AbortSignal.timeout(timeout) },
+    );
+    const readResult = await readResponse.json();
+    if (!readResponse.ok) {
+      throw new Error("Google Sheets read failed (HTTP " + readResponse.status + "): " +
+        JSON.stringify(readResult).slice(0, 700));
+    }
+
+    const sheetRows: any[][] = Array.isArray(readResult?.values) ? readResult.values : [];
+    const hasCellValue = (value: any) =>
+      value !== null && value !== undefined && String(value).trim() !== "";
+    const hasRowValues = (values: any[]) => values.some(hasCellValue);
+
+    // Keep the existing contiguous reservation list beginning at row 2.
+    // Write into the first blank row in A:N, ignoring formatting-only rows.
+    let nextRow = 2;
+    for (let rowNumber = 2; rowNumber <= sheetRows.length + 1; rowNumber++) {
+      const existingValues = sheetRows[rowNumber - 1] || [];
+      if (!hasRowValues(existingValues)) break;
+      nextRow = rowNumber + 1;
+    }
+
+    const targetRange = encodeURIComponent(
+      "'RESERVATIONS'!A" + nextRow + ":N" + nextRow,
+    );
+    const response = await fetch(
+      baseUrl + targetRange + "?valueInputOption=RAW",
+      {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ majorDimension: "ROWS", values: [row] }),
+        signal: AbortSignal.timeout(timeout),
       },
-      body: JSON.stringify({ majorDimension: "ROWS", values: [row] }),
-      signal: AbortSignal.timeout(15000),
-    });
+    );
 
     const result = await response.json();
-    if (!response.ok || Number(result?.updates?.updatedRows || 0) !== 1) {
-      throw new Error("Google Sheets append failed (HTTP " + response.status + "): " +
+    if (!response.ok || Number(result?.updatedRows || 0) !== 1) {
+      throw new Error("Google Sheets row write failed (HTTP " + response.status + "): " +
         JSON.stringify(result).slice(0, 700));
     }
 
@@ -192,7 +225,7 @@ async function syncReservationToGoogleSheets(
     if (error) console.error("Could not save Sheets sync success:", error.message);
 
     console.log("Google Sheets sync succeeded:", reservation.bookingCode,
-      result?.updates?.updatedRange || "");
+      result?.updatedRange || ("RESERVATIONS!A" + nextRow + ":N" + nextRow));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("Google Sheets sync failed:", reservation.bookingCode, message);
