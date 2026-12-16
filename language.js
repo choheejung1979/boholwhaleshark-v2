@@ -63,7 +63,7 @@
    en:{title:"Discover Bohol's<br><span>Gentle Giants.</span>",sub:"One unforgettable encounter."},
    ko:{title:"보홀 바다에서<br><span>고래상어를 만나다.</span>",sub:"평생 잊지 못할 특별한 순간"},
    'zh-CN':{title:"在薄荷岛的海中<br><span>邂逅鲸鲨。</span>",sub:"一生难忘的海洋体验"},
-   ja:{title:"ボホールの海で<br><span>ジンベエザメに出会う。",sub:"一生忘れられない特別な体験"}
+   ja:{title:"ボホールの海で<br><span>ジンベエザメに出会う。</span>",sub:"一生忘れられない特別な体験"}
   };
   var selected=copy[code];
   if(selected&&heroTitle&&heroSub){
