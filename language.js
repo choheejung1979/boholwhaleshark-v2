@@ -54,7 +54,7 @@
  }
 
  function applyCuratedLanguage(){
-  var code=readLanguage();
+  var code=readLanguage();var historyTitle=document.getElementById('historyTitle');if(historyTitle){var historyTitles={en:'Past field<br><em>conditions.</em>',ko:'지난 현장<br><em>기록</em>', 'zh-CN':'往期现场<br><em>记录</em>',ja:'過去の現地<br><em>レポート</em>',es:'Informes<br><em>anteriores</em>',fr:'Archives des<br><em>conditions</em>'};historyTitle.setAttribute('translate','no');historyTitle.innerHTML=historyTitles[code]||historyTitles.en;}
   document.documentElement.classList.remove('bw-lang-en','bw-lang-ko','bw-lang-zh-CN','bw-lang-ja','bw-lang-es','bw-lang-fr');
   document.documentElement.classList.add('bw-lang-'+code);
   var heroTitle=document.querySelector('.hero-copy h1');
