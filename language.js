@@ -76,7 +76,7 @@
    "Book Now":{ko:"예약하기","zh-CN":"立即预订",ja:"今すぐ予約"},
    "Today's whale shark":{ko:"오늘의 고래상어","zh-CN":"今日鲸鲨动态",ja:"本日のジンベエザメ"},
    "conditions.":{ko:"현장 소식","zh-CN":"现场情况",ja:"現地情報"},
-   "Choose the way":{ko:"원하는 투어를","zh-CN":"选择适合您的",ja:"お好みのプランを"},
+   "Four ways to enjoy":{ko:"보홀을 즐기는","zh-CN":"畅玩薄荷岛的","ja":"ボホールを楽しむ"},
    "you go.":{ko:"선택해 보세요.","zh-CN":"鲸鲨体验。",ja:"お選びください。"},
    "Compare Our Tour Packages.":{ko:"투어 상품 비교","zh-CN":"比较旅游套餐",ja:"ツアープランを比較"},
    "Frequently asked questions":{ko:"자주 묻는 질문","zh-CN":"常见问题",ja:"よくある質問"},
