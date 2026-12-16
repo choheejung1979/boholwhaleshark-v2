@@ -52,6 +52,28 @@
   /* Reload consistently so Google Translate starts from a clean page state. */
   location.reload();
  }
+
+ function applyCuratedLanguage(){
+  var code=readLanguage();
+  document.documentElement.classList.remove('bw-lang-en','bw-lang-ko','bw-lang-zh-CN','bw-lang-ja','bw-lang-es','bw-lang-fr');
+  document.documentElement.classList.add('bw-lang-'+code);
+  var heroTitle=document.querySelector('.hero-copy h1');
+  var heroSub=document.querySelector('.hero-copy .script-line');
+  var copy={
+   en:{title:"Discover Bohol's<br><span>Gentle Giants.</span>",sub:"One unforgettable encounter."},
+   ko:{title:"보홀 바다에서<br><span>고래상어를 만나다.</span>",sub:"평생 잊지 못할 특별한 순간"},
+   'zh-CN':{title:"在薄荷岛的海中<br><span>邂逅鲸鲨。</span>",sub:"一生难忘的海洋体验"},
+   ja:{title:"ボホールの海で<br><span>ジンベエザメに出会う。",sub:"一生忘れられない特別な体験"}
+  };
+  var selected=copy[code];
+  if(selected&&heroTitle&&heroSub){
+   heroTitle.setAttribute('translate','no');
+   heroSub.setAttribute('translate','no');
+   heroTitle.innerHTML=selected.title;
+   heroSub.textContent=selected.sub;
+  }
+ }
+
  function mountSelector(){
   if(document.getElementById('bw-google-translate'))return;
   var host=document.createElement('div');
@@ -137,8 +159,8 @@
    }
   },250);
  };
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountSelector);
- else mountSelector();
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){mountSelector();applyCuratedLanguage();});
+ else {mountSelector();applyCuratedLanguage();}
  var script=document.createElement('script');
  script.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
  script.async=true;
