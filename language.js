@@ -65,6 +65,53 @@
    'zh-CN':{title:"在薄荷岛的海中<br><span>邂逅鲸鲨。</span>",sub:"一生难忘的海洋体验"},
    ja:{title:"ボホールの海で<br><span>ジンベエザメに出会う。</span>",sub:"一生忘れられない特別な体験"}
   };
+
+  var labels={
+   "Today's Update":{ko:"오늘의 현장 소식","zh-CN":"今日现场动态",ja:"本日の現地情報"},
+   "Tour Types":{ko:"투어 상품","zh-CN":"旅游套餐",ja:"ツアープラン"},
+   "FAQ":{ko:"자주 묻는 질문","zh-CN":"常见问题",ja:"よくある質問"},
+   "Explore Bohol":{ko:"보홀 더 알아보기","zh-CN":"探索薄荷岛",ja:"ボホールをもっと楽しむ"},
+   "Explore More of Bohol":{ko:"보홀 더 둘러보기","zh-CN":"探索更多薄荷岛精彩体验",ja:"ボホールをもっと楽しもう"},
+   "Whale Shark Journal":{ko:"고래상어 현장 일지","zh-CN":"鲸鲨现场日志",ja:"ジンベエザメ現地レポート"},
+   "Book Now":{ko:"예약하기","zh-CN":"立即预订",ja:"今すぐ予約"},
+   "Today's whale shark":{ko:"오늘의 고래상어","zh-CN":"今日鲸鲨动态",ja:"本日のジンベエザメ"},
+   "conditions.":{ko:"현장 소식","zh-CN":"现场情况",ja:"現地情報"},
+   "Choose the way":{ko:"원하는 투어를","zh-CN":"选择适合您的",ja:"お好みのプランを"},
+   "you go.":{ko:"선택해 보세요.","zh-CN":"鲸鲨体验。",ja:"お選びください。"},
+   "Compare Our Tour Packages.":{ko:"투어 상품 비교","zh-CN":"比较旅游套餐",ja:"ツアープランを比較"},
+   "Frequently asked questions":{ko:"자주 묻는 질문","zh-CN":"常见问题",ja:"よくある質問"},
+   "Safety & encounter":{ko:"안전하고 배려하는","zh-CN":"安全且友善的",ja:"安全で思いやりのある"},
+   "guidelines.":{ko:"관람 수칙","zh-CN":"观赏须知",ja:"観賞ルール"},
+   "Good to know":{ko:"투어 전 알아두세요","zh-CN":"出发前须知",ja:"参加前に知っておきたいこと"},
+   "before you go.":{ko:"출발 전 확인 사항","zh-CN":"出发前请了解",ja:"出発前にご確認ください"},
+   "More ways to":{ko:"보홀을 더 특별하게","zh-CN":"探索更多方式",ja:"ボホールをもっと"},
+   "experience Bohol.":{ko:"즐기는 방법","zh-CN":"体验薄荷岛之美",ja:"楽しもう"},
+   "Guest Category":{ko:"요금 구분","zh-CN":"游客类别",ja:"料金区分"},
+   "Preferred Contact Method":{ko:"연락받을 방법","zh-CN":"首选联系方式",ja:"連絡方法"},
+   "Special Requests":{ko:"요청 사항","zh-CN":"特殊要求",ja:"ご要望・特記事項"},
+   "Lead Guest Full Name (English)":{ko:"대표 예약자 영문 성명","zh-CN":"主要预订人英文姓名",ja:"予約代表者氏名（ローマ字）"},
+   "Number of Guests":{ko:"예약 인원","zh-CN":"游客人数",ja:"参加人数"},
+   "Tour Date":{ko:"투어 날짜","zh-CN":"游览日期",ja:"ツアー日"},
+   "CONTINUE TO SECURE PAYMENT →":{ko:"결제 진행하기 →","zh-CN":"前往安全支付 →",ja:"安全な決済へ進む →"},
+   "Cancellation & Refund Policy":{ko:"취소 및 환불 규정","zh-CN":"取消与退款政策",ja:"キャンセル・返金ポリシー"},
+   "Terms and Conditions":{ko:"이용약관","zh-CN":"条款与条件",ja:"利用規約"},
+   "Privacy Policy":{ko:"개인정보 처리방침","zh-CN":"隐私政策",ja:"プライバシーポリシー"},
+   "Customer Service / Contact":{ko:"고객센터 / 문의","zh-CN":"客户服务 / 联系我们",ja:"カスタマーサポート / お問い合わせ"},
+   "Dispute Resolution Policy":{ko:"분쟁 해결 정책","zh-CN":"争议解决政策",ja:"紛争解決ポリシー"}
+  };
+  if(labels[code]){
+   var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+   var node;
+   while((node=walker.nextNode())){
+    var key=node.nodeValue.trim();
+    if(labels[code][key]){
+     var parent=node.parentElement;
+     if(parent)parent.setAttribute('translate','no');
+     node.nodeValue=node.nodeValue.replace(key,labels[code][key]);
+    }
+   }
+  }
+
   var selected=copy[code];
   if(selected&&heroTitle&&heroSub){
    heroTitle.setAttribute('translate','no');
