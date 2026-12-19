@@ -6,3 +6,9 @@
 .footer-policies a:last-child{padding-right:0!important;border-right:0}
 .footer-policies a:hover{color:#7beaf2!important}
 @media(max-width:760px){.footer-policies{gap:0;margin:22px 0 16px;padding:0 4px}.footer-policies a{font-size:9px!important;padding:5px 9px!important;border-right:0!important;border-bottom:1px solid rgba(255,255,255,.08)}.footer-policies a:last-child{border-bottom:0}}
+
+/* Temporary reopening notice on subpages (remove after reopening) */
+.bw-page-notice{box-sizing:border-box;width:min(1200px,calc(100% - 32px));margin:96px auto 0;padding:12px 18px;border:1px solid #d7ae50;border-radius:10px;background:#ffedbb;color:#392a0a;font:600 13px/1.5 'DM Sans',sans-serif;text-align:center}
+.bw-page-notice a{color:#704705;text-decoration:underline;white-space:nowrap}
+@media(max-width:950px){.bw-page-notice{margin-top:84px}}
+@media(max-width:600px){.bw-page-notice{margin-top:78px;padding:10px 14px;font-size:12px}}
