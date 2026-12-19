@@ -1,3 +1,27 @@
+
+/* GA4: public pageviews and generic CTA events only; avoid checkout, admin and confirmation pages. */
+(function(){
+  if(window.__boholAnalyticsLoaded || /(?:^|\/)(?:admin|checkout|booking-success|payment-success|payment-failed|payment-cancel|success|cancel)(?:\.html)?(?:\/|$)/i.test(location.pathname))return;
+  window.__boholAnalyticsLoaded=true;
+  const id="G-JPXMH8CC95";
+  window.dataLayer=window.dataLayer||[];
+  window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};
+  const safeLocation=location.origin+location.pathname;
+  let safeReferrer="";try{if(document.referrer)safeReferrer=new URL(document.referrer).origin;}catch(e){}
+  window.gtag('js',new Date());
+  window.gtag('config',id,{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false,page_location:safeLocation,page_referrer:safeReferrer});
+  window.gtag('event','page_view',{send_to:id,page_location:safeLocation,page_referrer:safeReferrer,page_title:document.title});
+  const loader=document.createElement('script');loader.async=true;loader.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);document.head.appendChild(loader);
+  document.addEventListener('click',function(ev){
+    const a=ev.target instanceof Element?ev.target.closest('a[href], button'):null;if(!a)return;
+    let name='';let url;try{if(a.matches('a[href]'))url=new URL(a.href,location.href);}catch(e){}
+    if(url && /^(?:api\.whatsapp\.com|wa\.me|www\.whatsapp\.com|whatsapp\.com)$/.test(url.hostname))name='whatsapp_click';
+    else if(url && url.origin===location.origin && /(?:^|\/)booking(?:\.html)?(?:\/|$)/i.test(url.pathname))name='book_now_click';
+    else if(url && url.origin===location.origin && /(?:^|\/)contact(?:\.html)?(?:\/|$)/i.test(url.pathname))name='contact_click';
+    else if(a.id==='payButton')name='payment_button_click';
+    if(name) window.gtag('event',name,{send_to:id,page_location:safeLocation,page_referrer:safeReferrer});
+  },true);
+})();
 const headerTheme=document.createElement('link');headerTheme.rel='stylesheet';headerTheme.href='header-theme.css?v=20261112-onepage';document.head.appendChild(headerTheme);
 const header=document.getElementById('site-header');const menuToggle=document.querySelector('.menu-toggle');const mobileMenu=document.querySelector('.mobile-menu');const updateHeader=()=>header?.classList.toggle('scrolled',window.scrollY>24);updateHeader();window.addEventListener('scroll',updateHeader,{passive:true});menuToggle?.addEventListener('click',()=>{const expanded=menuToggle.getAttribute('aria-expanded')==='true';menuToggle.setAttribute('aria-expanded',String(!expanded));document.body.classList.toggle('menu-open',!expanded);mobileMenu?.setAttribute('aria-hidden',String(expanded));});document.querySelectorAll('.mobile-menu a').forEach(link=>link.addEventListener('click',()=>{document.body.classList.remove('menu-open');menuToggle?.setAttribute('aria-expanded','false');mobileMenu?.setAttribute('aria-hidden','true');}));
 /* Shared site header: replace every page's legacy brand/header markup with one exact version. */
