@@ -40,4 +40,4 @@ The service account JSON and PayMongo secret stay in Supabase Secrets. Never com
 
 The PayMongo webhook only updates payment status. It is deliberately separate from the Google Sheets reservation sync.
 
-Prices are per person and recalculated server-side: Ticket 1250/1920; Transfer 2150/2820; Private 3830/4500; Combo 5330/6000 (Filipino/Foreigner).
+Prices are per person and recalculated server-side: Ticket 1800/1800; Transfer 3000/3000; Private 4500/4500; Combo 6000/6000 (Filipino/Foreigner).
