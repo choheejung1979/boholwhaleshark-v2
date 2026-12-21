@@ -1,8 +1,8 @@
 const P = {
-  ticket: { name: "Ticket Only", Filipino: 1250, Foreigner: 1920 },
-  transfer: { name: "Pick-up & Drop-off", Filipino: 2150, Foreigner: 2820 },
-  private: { name: "Private Tour", Filipino: 3830, Foreigner: 4500 },
-  combo: { name: "Whale Shark + Napaling", Filipino: 5330, Foreigner: 6000 },
+  ticket: { name: "Ticket Only", Filipino: 1800, Foreigner: 1800 },
+  transfer: { name: "Pick-up & Drop-off", Filipino: 3000, Foreigner: 3000 },
+  private: { name: "Private Tour", Filipino: 4500, Foreigner: 4500 },
+  combo: { name: "Whale Shark + Napaling", Filipino: 6000, Foreigner: 6000 },
 };
 
 const getCorsHeaders = (req: Request): Record<string, string> => {
