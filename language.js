@@ -11,6 +11,8 @@
  ];
  var ROOT_DOMAIN='.boholwhaleshark.com';
  var KEY='bw-language';
+ var KO_PATH='/ko/';
+ function isKoPath(){return location.pathname===KO_PATH||location.pathname==='/ko'||location.pathname.indexOf(KO_PATH)===0;}
  function setSavedLanguage(code){
   try{localStorage.setItem(KEY,code);}catch(e){}
  }
@@ -34,6 +36,7 @@
   setSavedLanguage(code);
  }
  function readLanguage(){
+  if(isKoPath())return 'ko';
   var match=document.cookie.match(/(?:^|;\s*)googtrans=([^;]+)/);
   if(match){
    var cookieLang=decodeURIComponent(match[1]).split('/').pop();
@@ -47,8 +50,26 @@
  }
  function chooseLanguage(code){
   if(!LANGS.some(function(item){return item.code===code;}))return;
-  if(code==='en')clearTranslationCookies();
-  else writeTranslationCookie(code);
+  var koPath=isKoPath();
+  var homePath=koPath||location.pathname==='/'||location.pathname==='/index.html';
+  /* Korean has a dedicated static page at /ko/; switch between / and /ko/ on the homepage. */
+  if(code==='ko'&&homePath){
+   setSavedLanguage('ko');
+   if(koPath)location.reload();else location.href=KO_PATH;
+   return;
+  }
+  if(code==='en'&&koPath){
+   clearTranslationCookies();
+   location.href='/';
+   return;
+  }
+  if(code==='en'){clearTranslationCookies();location.reload();return;}
+  if(koPath){
+   writeTranslationCookie(code);
+   location.href='/';
+   return;
+  }
+  writeTranslationCookie(code);
   /* Reload consistently so Google Translate starts from a clean page state. */
   location.reload();
  }
@@ -224,6 +245,7 @@
   }
  }
  window.googleTranslateElementInit=function(){
+  if(isKoPath())return;
   if(!window.google||!google.translate)return;
   new google.translate.TranslateElement({
    pageLanguage:'en',
@@ -248,10 +270,16 @@
    }
   },250);
  };
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){mountSelector();applyCuratedLanguage();});
- else {mountSelector();applyCuratedLanguage();}
- var script=document.createElement('script');
- script.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
- script.async=true;
- document.head.appendChild(script);
+ function initBwLanguage(){
+  if(isKoPath()){setSavedLanguage('ko');}
+  mountSelector();applyCuratedLanguage();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initBwLanguage);
+ else initBwLanguage();
+ if(!isKoPath()){
+  var script=document.createElement('script');
+  script.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+  script.async=true;
+  document.head.appendChild(script);
+ }
 })();
