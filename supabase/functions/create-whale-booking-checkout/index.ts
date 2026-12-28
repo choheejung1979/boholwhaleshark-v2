@@ -5,6 +5,10 @@ const P = {
   combo: { name: "Whale Shark + Napaling", Filipino: 6000, Foreigner: 6000 },
 };
 
+// Pre-payment gate: stays false until the official reopening is announced.
+// Flip to true together with window.BW_BOOKING_OPEN in whaleshark-config.js, then redeploy this function.
+const BOOKING_OPEN = false;
+
 const getCorsHeaders = (req: Request): Record<string, string> => {
   const origin = req.headers.get("Origin") || "";
   const allowed =
@@ -51,6 +55,10 @@ Deno.serve(async (req) => {
   }
 
   if (req.method !== "POST") return out(req, { error: "Method not allowed" }, 405);
+
+  if (!BOOKING_OPEN) {
+    return out(req, { error: "Booking is paused until the official reopening is announced." }, 503);
+  }
 
   try {
     const b = await req.json();
