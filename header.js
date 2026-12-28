@@ -38,7 +38,7 @@
       <img class="site-logo" src="/assets/BW%20logo.png?v=20260909-4" alt="Bohol Whale Shark">
     </a>
     <nav class="desktop-nav" aria-label="Main navigation">
-      <a href="/#today">Today's Update</a>
+      <a href="/bohol-whale-shark-reopening-status">Reopening Status</a>
       <a href="/#tour-types">Tour Types</a>
       <a href="/#faq">FAQ</a>
       <a href="/#more-bohol">Explore Bohol</a>
@@ -50,7 +50,7 @@
       </button>
     </div>
     <nav class="mobile-menu" aria-label="Mobile navigation" aria-hidden="true">
-      <a href="/#today">Today's Update</a>
+      <a href="/bohol-whale-shark-reopening-status">Reopening Status</a>
       <a href="/#tour-types">Tour Types</a>
       <a href="/#faq">FAQ</a>
       <a href="/#more-bohol">Explore Bohol</a>
