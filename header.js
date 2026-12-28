@@ -35,7 +35,7 @@
   header.id = 'site-header';
   header.innerHTML = `
     <a class="brand" href="/" aria-label="Bohol Whale Shark home">
-      <img class="site-logo" src="/assets/BW%20logo.png?v=20260909-4" alt="Bohol Whale Shark">
+      <img class="site-logo" src="/assets/BW%20logo.png?v=20261229-1" alt="Bohol Whale Shark">
     </a>
     <nav class="desktop-nav" aria-label="Main navigation">
       <a href="/bohol-whale-shark-reopening-status">Reopening Status</a>

@@ -10,3 +10,8 @@ window.BW_SUPABASE_CONFIG = {
 // false = hide the Today/History live field reports on the public site (Supabase data is kept).
 // true  = show the live field reports again exactly as before.
 window.BW_SHOW_LIVE_FIELD_REPORT = false;
+
+// Online booking switch for booking.html (payment button).
+// false = lock the payment button while reopening is pending (reopening date not yet confirmed).
+// true  = show the booking form as open again (the server-side gate in the checkout edge function must match).
+window.BW_BOOKING_OPEN = false;
