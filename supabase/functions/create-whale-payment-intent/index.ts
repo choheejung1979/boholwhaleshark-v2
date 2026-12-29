@@ -1,5 +1,5 @@
 import{createClient}from"https://esm.sh/@supabase/supabase-js@2";
-const P={ticket:{name:"Ticket Only",Filipino:1250,Foreigner:1920},transfer:{name:"Pick-up & Drop-off",Filipino:2150,Foreigner:2820},private:{name:"Private Tour",Filipino:3830,Foreigner:4500},combo:{name:"Whale Shark + Napaling",Filipino:5330,Foreigner:6000}};
+const P={ticket:{name:"Ticket Only",Filipino:1800,Foreigner:1800},transfer:{name:"Pick-up & Drop-off",Filipino:3000,Foreigner:3000},private:{name:"Private Tour",Filipino:4500,Foreigner:4500},combo:{name:"Whale Shark + Napaling",Filipino:6000,Foreigner:6000}};
 const cors={"Access-Control-Allow-Origin":"https://boholwhaleshark.com","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const out=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{...cors,"Content-Type":"application/json"}});
 Deno.serve(async req=>{if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return out({error:"Method not allowed"},405);try{
